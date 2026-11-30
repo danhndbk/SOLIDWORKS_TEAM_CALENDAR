@@ -11,6 +11,7 @@
         }
     </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
         /* Tùy chỉnh thanh cuộn */
         ::-webkit-scrollbar {
@@ -35,10 +36,10 @@
             ::-webkit-scrollbar-thumb:hover { background: #555555; }
         }
         
-        /* Layout dạng lưới cho Lịch */
+        /* Layout dạng lưới cho Lịch (2 cột tổng giờ Tuần & Tháng gọn ở cuối bên phải) */
         .calendar-grid {
             display: grid;
-            grid-template-columns: 220px repeat(7, minmax(160px, 1fr));
+            grid-template-columns: 220px repeat(7, minmax(150px, 1fr)) 98px 84px;
         }
         
         /* Khối sự kiện */
@@ -110,6 +111,11 @@
             <!-- Nút đổi đường dẫn DB -->
             <button id="btnChangeDB" onclick="openChangeDBModal()" class="bg-blue-700 hover:bg-blue-800 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-white border border-blue-400 dark:border-neutral-600 px-3 py-1.5 rounded font-medium text-base flex items-center gap-1.5 shadow transition-colors" title="DBファイルの保存先を変更">
                 <i class="fas fa-exchange-alt"></i> DB変更
+            </button>
+
+            <!-- Nút xuất Excel thống kê thời gian -->
+            <button id="btnExportExcel" onclick="exportTimeExcel()" class="bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white px-3 py-1.5 rounded font-medium text-base flex items-center gap-1.5 shadow transition-colors" title="メンバー別の利用時間をExcelに出力">
+                <i class="fas fa-file-excel"></i> 時間出力
             </button>
 
             <div class="w-px h-6 bg-blue-400 dark:bg-blue-700 mx-1"></div> <!-- Dấu gạch chia cách -->
@@ -709,6 +715,346 @@
             return `${yyyy}-${mm}-${dd}`;
         }
 
+        // Định dạng khoảng tuần cho Excel (VD: 2026-11-16〜22)
+        function formatWeekRangeISO(startDate, endDate) {
+            const sY = startDate.getFullYear();
+            const sM = String(startDate.getMonth() + 1).padStart(2, '0');
+            const sD = String(startDate.getDate()).padStart(2, '0');
+            const eY = endDate.getFullYear();
+            const eM = String(endDate.getMonth() + 1).padStart(2, '0');
+            const eD = String(endDate.getDate()).padStart(2, '0');
+
+            if (sY === eY && sM === eM) {
+                return `${sY}-${sM}-${sD}〜${eD}`;
+            } else if (sY === eY) {
+                return `${sY}-${sM}-${sD}〜${eM}-${eD}`;
+            } else {
+                return `${sY}-${sM}-${sD}〜${eY}-${eM}-${eD}`;
+            }
+        }
+
+        // Định dạng khoảng tuần cho Calendar Picker (VD: 2026年11月16日～22日)
+        function formatWeekRangeJP(startDate, endDate) {
+            const sY = startDate.getFullYear();
+            const sM = startDate.getMonth() + 1;
+            const sD = startDate.getDate();
+            const eY = endDate.getFullYear();
+            const eM = endDate.getMonth() + 1;
+            const eD = endDate.getDate();
+
+            if (sY === eY && sM === eM) {
+                return `${sY}年${sM}月${sD}日～${eD}日`;
+            } else if (sY === eY) {
+                return `${sY}年${sM}月${sD}日～${eM}月${eD}日`;
+            } else {
+                return `${sY}年${sM}月${sD}日～${eY}年${eM}月${eD}日`;
+            }
+        }
+
+        // Định dạng ghi chú ngắn dưới tiêu đề cột 週合計 (VD: 11/16～22)
+        function formatWeekShortNote(startDate, endDate) {
+            const sM = startDate.getMonth() + 1;
+            const sD = startDate.getDate();
+            const eM = endDate.getMonth() + 1;
+            const eD = endDate.getDate();
+
+            if (startDate.getFullYear() === endDate.getFullYear() && sM === eM) {
+                return `${sM}/${sD}～${eD}`;
+            }
+            return `${sM}/${sD}～${eM}/${eD}`;
+        }
+
+        // --- TÍNH TỔNG GIỜ SỬ DỤNG THEO TUẦN & THÁNG ---
+        function getEventDurationMinutes(evt) {
+            if (!evt.startTime || !evt.endTime) return 0;
+            const [sH, sM] = evt.startTime.split(':').map(Number);
+            const [eH, eM] = evt.endTime.split(':').map(Number);
+            return Math.max(0, (eH * 60 + eM) - (sH * 60 + sM));
+        }
+
+        function formatDurationJP(totalMinutes) {
+            if (!totalMinutes || totalMinutes <= 0) return '<span>0時間</span>';
+            const hours = Math.floor(totalMinutes / 60);
+            const mins = totalMinutes % 60;
+            if (hours > 0 && mins > 0) {
+                return `<span>${hours}時間</span><span>${mins}分</span>`;
+            } else if (hours > 0) {
+                return `<span>${hours}時間</span>`;
+            } else {
+                return `<span>${mins}分</span>`;
+            }
+        }
+
+        function getMemberUsageTotals(memberId, refDate) {
+            const startOfWeek = getStartOfWeek(refDate);
+            const endOfWeek = new Date(startOfWeek);
+            endOfWeek.setDate(endOfWeek.getDate() + 6);
+            const weekStartStr = formatDate(startOfWeek);
+            const weekEndStr = formatDate(endOfWeek);
+            const monthPrefix = `${refDate.getFullYear()}-${String(refDate.getMonth() + 1).padStart(2, '0')}`;
+
+            let weekMinutes = 0;
+            let monthMinutes = 0;
+
+            state.events.forEach(evt => {
+                if (evt.memberId !== memberId || !evt.date) return;
+                const mins = getEventDurationMinutes(evt);
+                if (evt.date >= weekStartStr && evt.date <= weekEndStr) {
+                    weekMinutes += mins;
+                }
+                if (evt.date.startsWith(monthPrefix)) {
+                    monthMinutes += mins;
+                }
+            });
+
+            return { weekMinutes, monthMinutes };
+        }
+
+        // --- XUẤT EXCEL THỐNG KÊ THỜI GIAN (TỰ ĐỘNG TÍNH TỔNG TUẦN / THÁNG / NĂM) ---
+        function exportTimeExcel() {
+            if (typeof XLSX === 'undefined') {
+                showDialog('エラー', 'Excel出力ライブラリの読み込みに失敗しました。ネットワーク接続を確認してください。', false);
+                return;
+            }
+
+            const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
+            const members = state.members;
+            const validEvents = state.events.filter(e => e && e.date && e.startTime && e.endTime);
+
+            // Lấy danh sách ngày có dữ liệu (nếu trống thì tạo mẫu 7 ngày của tuần hiện tại)
+            let sortedDates = Array.from(new Set(validEvents.map(e => e.date))).sort();
+            if (sortedDates.length === 0) {
+                const startW = getStartOfWeek(currentDate);
+                for (let i = 0; i < 7; i++) {
+                    const d = new Date(startW);
+                    d.setDate(d.getDate() + i);
+                    sortedDates.push(formatDate(d));
+                }
+            }
+
+            const weekSet = new Set();
+            const monthSet = new Set();
+            const yearSet = new Set();
+
+            const dailyMeta = sortedDates.map(dateStr => {
+                const [y, m, d] = dateStr.split('-').map(Number);
+                const dt = new Date(y, m - 1, d);
+                const dow = dayNames[dt.getDay()];
+                const yearKey = `${y}年`;
+                const monthKey = `${y}年${String(m).padStart(2, '0')}月`;
+                const sw = getStartOfWeek(dt);
+                const ew = new Date(sw);
+                ew.setDate(ew.getDate() + 6);
+                const weekKey = formatWeekRangeISO(sw, ew);
+
+                yearSet.add(yearKey);
+                monthSet.add(monthKey);
+                weekSet.add(weekKey);
+
+                const memberHours = members.map(mem => {
+                    const mins = validEvents
+                        .filter(ev => ev.memberId === mem.id && ev.date === dateStr)
+                        .reduce((acc, ev) => acc + getEventDurationMinutes(ev), 0);
+                    return Math.round((mins / 60) * 100) / 100;
+                });
+
+                return { dateStr, dow, yearKey, monthKey, weekKey, memberHours };
+            });
+
+            const ws = {};
+            const setCell = (r, c, cellObj) => {
+                const addr = XLSX.utils.encode_cell({ r, c });
+                ws[addr] = cellObj;
+            };
+
+            const M = members.length;
+
+            // 1. Bảng theo ngày (Đã xóa cột 日合計(時間))
+            const dailyHeaders = ['日付', '曜日', '年', '年月', '週期間', ...members.map(m => `${m.name}(時間)`)];
+            dailyHeaders.forEach((h, cIdx) => setCell(0, cIdx, { t: 's', v: h }));
+
+            dailyMeta.forEach((rowInfo, idx) => {
+                const r = idx + 1;
+                setCell(r, 0, { t: 's', v: rowInfo.dateStr });
+                setCell(r, 1, { t: 's', v: rowInfo.dow });
+                setCell(r, 2, { t: 's', v: rowInfo.yearKey });
+                setCell(r, 3, { t: 's', v: rowInfo.monthKey });
+                setCell(r, 4, { t: 's', v: rowInfo.weekKey });
+
+                rowInfo.memberHours.forEach((hrs, mIdx) => {
+                    setCell(r, 5 + mIdx, { t: 'n', v: hrs, z: '0.00' });
+                });
+            });
+
+            // Dòng tổng cộng cuối bảng ngày cho từng thành viên
+            const lastDataExcelRow = dailyMeta.length + 1;
+            const totalDailyRowIdx = dailyMeta.length + 1;
+            setCell(totalDailyRowIdx, 0, { t: 's', v: '総合計' });
+            for (let c = 1; c <= 4; c++) setCell(totalDailyRowIdx, c, { t: 's', v: '' });
+
+            members.forEach((_, mIdx) => {
+                const colIdx = 5 + mIdx;
+                const colL = XLSX.utils.encode_col(colIdx);
+                const colSum = Math.round(dailyMeta.reduce((s, d) => s + d.memberHours[mIdx], 0) * 100) / 100;
+                setCell(totalDailyRowIdx, colIdx, {
+                    t: 'n',
+                    f: `SUM(${colL}2:${colL}${lastDataExcelRow})`,
+                    v: colSum,
+                    z: '0.00'
+                });
+            });
+
+            // 2. Các bảng tự động tính tổng theo Tuần / Tháng / Năm bằng công thức SUMIFS (cách 1 cột trống)
+            const sCol = 5 + M + 1;
+            const keyColLetter = XLSX.utils.encode_col(sCol);
+            const sumFirstColLetter = XLSX.utils.encode_col(sCol + 1);
+            const sumLastColLetter = XLSX.utils.encode_col(sCol + M);
+            const sumTotalColLetter = XLSX.utils.encode_col(sCol + M + 1);
+
+            const writeSummaryBlock = (startRowIdx, blockTitle, keyHeader, criteriaColLetter, keysArray, keyField) => {
+                setCell(startRowIdx, sCol, { t: 's', v: blockTitle });
+
+                const hdrRow = startRowIdx + 1;
+                setCell(hdrRow, sCol, { t: 's', v: keyHeader });
+                members.forEach((m, mIdx) => {
+                    setCell(hdrRow, sCol + 1 + mIdx, { t: 's', v: `${m.name}(時間)` });
+                });
+                setCell(hdrRow, sCol + M + 1, { t: 's', v: '合計(時間)' });
+
+                const firstKeyExcelRow = startRowIdx + 3;
+                keysArray.forEach((kVal, kIdx) => {
+                    const r = startRowIdx + 2 + kIdx;
+                    const er = r + 1;
+                    setCell(r, sCol, { t: 's', v: kVal });
+
+                    let periodTotal = 0;
+                    members.forEach((_, mIdx) => {
+                        const srcColL = XLSX.utils.encode_col(5 + mIdx);
+                        const val = Math.round(
+                            dailyMeta
+                                .filter(d => d[keyField] === kVal)
+                                .reduce((acc, d) => acc + d.memberHours[mIdx], 0) * 100
+                        ) / 100;
+                        periodTotal += val;
+
+                        setCell(r, sCol + 1 + mIdx, {
+                            t: 'n',
+                            f: `SUMIFS(${srcColL}$2:${srcColL}$${lastDataExcelRow},$${criteriaColLetter}$2:$${criteriaColLetter}$${lastDataExcelRow},$${keyColLetter}${er})`,
+                            v: val,
+                            z: '0.00'
+                        });
+                    });
+                    periodTotal = Math.round(periodTotal * 100) / 100;
+
+                    setCell(r, sCol + M + 1, {
+                        t: 'n',
+                        f: `SUM(${sumFirstColLetter}${er}:${sumLastColLetter}${er})`,
+                        v: periodTotal,
+                        z: '0.00'
+                    });
+                });
+
+                const lastKeyExcelRow = firstKeyExcelRow + keysArray.length - 1;
+                const totR = startRowIdx + 2 + keysArray.length;
+                setCell(totR, sCol, { t: 's', v: '合計' });
+
+                let blockGrand = 0;
+                members.forEach((_, mIdx) => {
+                    const cIdx = sCol + 1 + mIdx;
+                    const cL = XLSX.utils.encode_col(cIdx);
+                    const mSum = Math.round(dailyMeta.reduce((acc, d) => acc + d.memberHours[mIdx], 0) * 100) / 100;
+                    blockGrand += mSum;
+                    setCell(totR, cIdx, {
+                        t: 'n',
+                        f: `SUM(${cL}${firstKeyExcelRow}:${cL}${lastKeyExcelRow})`,
+                        v: mSum,
+                        z: '0.00'
+                    });
+                });
+                blockGrand = Math.round(blockGrand * 100) / 100;
+                setCell(totR, sCol + M + 1, {
+                    t: 'n',
+                    f: `SUM(${sumTotalColLetter}${firstKeyExcelRow}:${sumTotalColLetter}${lastKeyExcelRow})`,
+                    v: blockGrand,
+                    z: '0.00'
+                });
+
+                return totR + 2;
+            };
+
+            const weekKeys = Array.from(weekSet).sort();
+            const monthKeys = Array.from(monthSet).sort();
+            const yearKeys = Array.from(yearSet).sort();
+
+            let nextRow = 0;
+            nextRow = writeSummaryBlock(nextRow, '【週別合計（自動計算）】', '週期間', 'E', weekKeys, 'weekKey');
+            nextRow = writeSummaryBlock(nextRow, '【月別合計（自動計算）】', '年月', 'D', monthKeys, 'monthKey');
+            nextRow = writeSummaryBlock(nextRow, '【年別合計（自動計算）】', '年', 'C', yearKeys, 'yearKey');
+
+            const maxRowIdx = Math.max(totalDailyRowIdx, nextRow);
+            const maxColIdx = sCol + M + 1;
+            ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: maxRowIdx, c: maxColIdx } });
+
+            // Thiết lập độ rộng cột cho Sheet 1
+            const colsWidth = [
+                { wch: 13 }, // 日付
+                { wch: 6 },  // 曜日
+                { wch: 9 },  // 年
+                { wch: 12 }, // 年月
+                { wch: 18 }, // 週期間 (VD: 2026-11-16〜22)
+                ...members.map(() => ({ wch: 13 })),
+                { wch: 4 },  // Cột trống ngăn cách
+                { wch: 20 }, // Kỳ tổng hợp (Tuần/Tháng/Năm)
+                ...members.map(() => ({ wch: 13 })),
+                { wch: 14 }  // Tổng kỳ
+            ];
+            ws['!cols'] = colsWidth;
+
+            // 3. Sheet 2: Chi tiết từng lịch đăng ký (作業明細一覧)
+            const sortedEvents = [...validEvents].sort((a, b) => {
+                if (a.date !== b.date) return a.date.localeCompare(b.date);
+                return a.startTime.localeCompare(b.startTime);
+            });
+
+            const detailData = [
+                ['日付', '曜日', 'メンバー', '開始時間', '終了時間', '利用時間(時間)', '作業説明 / プロジェクト名']
+            ];
+            sortedEvents.forEach(ev => {
+                const [y, m, d] = ev.date.split('-').map(Number);
+                const dt = new Date(y, m - 1, d);
+                const memName = members.find(x => x.id === ev.memberId)?.name || ev.memberId;
+                const hrs = Math.round((getEventDurationMinutes(ev) / 60) * 100) / 100;
+                detailData.push([
+                    ev.date,
+                    dayNames[dt.getDay()],
+                    memName,
+                    ev.startTime,
+                    ev.endTime,
+                    hrs,
+                    ev.description || ''
+                ]);
+            });
+            const wsDetail = XLSX.utils.aoa_to_sheet(detailData);
+            wsDetail['!cols'] = [
+                { wch: 13 },
+                { wch: 6 },
+                { wch: 12 },
+                { wch: 10 },
+                { wch: 10 },
+                { wch: 15 },
+                { wch: 36 }
+            ];
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '日別・自動集計');
+            XLSX.utils.book_append_sheet(wb, wsDetail, '作業明細一覧');
+
+            const todayFileStr = formatDate(new Date()).replace(/-/g, '');
+            const outName = `SOLIDWORKS_利用時間集計_${todayFileStr}.xlsx`;
+            XLSX.writeFile(wb, outName);
+            showToast(`Excel「${outName}」を出力しました`);
+        }
+
         function setView(view) {
             currentView = view;
             const btnDay = document.getElementById('btnViewDay');
@@ -744,6 +1090,12 @@
             `;
             document.getElementById('weekPicker').value = dStr;
 
+            const startOfWeek = getStartOfWeek(currentDate);
+            const endOfWeek = new Date(startOfWeek);
+            endOfWeek.setDate(endOfWeek.getDate() + 6);
+            const weekShortLabel = formatWeekShortNote(startOfWeek, endOfWeek);
+            const monthLabel = `${currentDate.getMonth() + 1}月`;
+
             const headerContainer = document.getElementById('calendarHeader');
             headerContainer.className = 'flex border-b-2 border-slate-300 dark:border-neutral-800 bg-slate-50 dark:bg-black sticky top-0 z-10';
             
@@ -757,7 +1109,17 @@
             for (let h = 7; h <= 18; h++) {
                 headerHtml += `<div class="flex-1 border-r border-slate-300 dark:border-neutral-800 text-center py-2 text-slate-500 dark:text-neutral-400 text-base font-semibold">${h}:00</div>`;
             }
-            headerHtml += `</div>`;
+            headerHtml += `
+                </div>
+                <div class="w-[98px] px-1 py-2 border-l-2 border-r border-slate-300 dark:border-neutral-800 text-center flex flex-col items-center justify-center bg-slate-100 dark:bg-neutral-900 shrink-0">
+                    <span class="font-bold text-slate-700 dark:text-neutral-200 text-[16px] leading-tight">週合計</span>
+                    <span class="text-slate-500 dark:text-neutral-400 text-[16px] leading-tight mt-0.5 whitespace-nowrap">${weekShortLabel}</span>
+                </div>
+                <div class="w-[84px] px-1 py-2 border-slate-300 dark:border-neutral-800 text-center flex flex-col items-center justify-center bg-slate-100 dark:bg-neutral-900 shrink-0">
+                    <span class="font-bold text-slate-700 dark:text-neutral-200 text-[16px] leading-tight">月合計</span>
+                    <span class="text-slate-500 dark:text-neutral-400 text-[16px] leading-tight mt-0.5 whitespace-nowrap">${monthLabel}</span>
+                </div>
+            `;
             headerContainer.innerHTML = headerHtml;
 
             const bodyContainer = document.getElementById('calendarBody');
@@ -889,6 +1251,20 @@
                 });
                 
                 row.appendChild(timelineCell);
+
+                // Cột tổng giờ Tuần & Tháng (chữ >= 16px)
+                const { weekMinutes, monthMinutes } = getMemberUsageTotals(member.id, currentDate);
+
+                const weekTotalCell = document.createElement('div');
+                weekTotalCell.className = 'w-[98px] px-1 py-2 border-l-2 border-r border-slate-200 dark:border-neutral-800 bg-slate-50/80 dark:bg-neutral-900/80 flex items-center justify-center shrink-0';
+                weekTotalCell.innerHTML = `<div class="${weekMinutes > 0 ? 'font-bold text-blue-700 dark:text-blue-400' : 'text-slate-400 dark:text-neutral-600'} text-[16px] leading-tight flex flex-col items-center justify-center text-center">${formatDurationJP(weekMinutes)}</div>`;
+
+                const monthTotalCell = document.createElement('div');
+                monthTotalCell.className = 'w-[84px] px-1 py-2 bg-slate-50/80 dark:bg-neutral-900/80 flex items-center justify-center shrink-0';
+                monthTotalCell.innerHTML = `<div class="${monthMinutes > 0 ? 'font-bold text-teal-700 dark:text-teal-400' : 'text-slate-400 dark:text-neutral-600'} text-[16px] leading-tight flex flex-col items-center justify-center text-center">${formatDurationJP(monthMinutes)}</div>`;
+
+                row.appendChild(weekTotalCell);
+                row.appendChild(monthTotalCell);
                 bodyContainer.appendChild(row);
             });
         }
@@ -899,11 +1275,8 @@
             const endOfWeek = new Date(startOfWeek);
             endOfWeek.setDate(endOfWeek.getDate() + 6);
 
-            document.getElementById('dateRangeText').innerHTML = `
-                ${startOfWeek.getFullYear()}年${startOfWeek.getMonth() + 1}月${startOfWeek.getDate()}日
-                <span class="text-slate-400 font-normal mx-1">-</span> 
-                ${endOfWeek.getFullYear()}年${endOfWeek.getMonth() + 1}月${endOfWeek.getDate()}日
-            `;
+            // Hiển thị Calendar Picker dạng 2026年11月16日～22日
+            document.getElementById('dateRangeText').textContent = formatWeekRangeJP(startOfWeek, endOfWeek);
             
             document.getElementById('weekPicker').value = formatDate(startOfWeek);
 
@@ -948,6 +1321,20 @@
                     </div>
                 `;
             }
+
+            // Tiêu đề 2 cột tổng giờ Tuần & Tháng kèm ghi chú tuần/tháng (chữ >= 16px)
+            const weekShortLabel = formatWeekShortNote(startOfWeek, endOfWeek);
+            const monthLabel = `${currentDate.getMonth() + 1}月`;
+            headerContainer.innerHTML += `
+                <div class="px-1 py-2 border-l-2 border-r border-slate-300 dark:border-neutral-800 text-center flex flex-col items-center justify-center bg-slate-100 dark:bg-neutral-900">
+                    <span class="font-bold text-slate-700 dark:text-neutral-200 text-[16px] leading-tight">週合計</span>
+                    <span class="text-slate-500 dark:text-neutral-400 text-[16px] leading-tight mt-0.5 whitespace-nowrap">${weekShortLabel}</span>
+                </div>
+                <div class="px-1 py-2 border-slate-300 dark:border-neutral-800 text-center flex flex-col items-center justify-center bg-slate-100 dark:bg-neutral-900">
+                    <span class="font-bold text-slate-700 dark:text-neutral-200 text-[16px] leading-tight">月合計</span>
+                    <span class="text-slate-500 dark:text-neutral-400 text-[16px] leading-tight mt-0.5 whitespace-nowrap">${monthLabel}</span>
+                </div>
+            `;
 
             const bodyContainer = document.getElementById('calendarBody');
             bodyContainer.innerHTML = '';
@@ -1084,6 +1471,19 @@
                     row.appendChild(cell);
                 });
 
+                // 2 cột tổng giờ Tuần & Tháng của từng thành viên (chữ >= 16px)
+                const { weekMinutes, monthMinutes } = getMemberUsageTotals(member.id, currentDate);
+
+                const weekTotalCell = document.createElement('div');
+                weekTotalCell.className = 'px-1 py-2 border-l-2 border-r border-slate-200 dark:border-neutral-800 bg-slate-50/80 dark:bg-neutral-900/80 flex items-center justify-center';
+                weekTotalCell.innerHTML = `<div class="${weekMinutes > 0 ? 'font-bold text-blue-700 dark:text-blue-400' : 'text-slate-400 dark:text-neutral-600'} text-[16px] leading-tight flex flex-col items-center justify-center text-center">${formatDurationJP(weekMinutes)}</div>`;
+
+                const monthTotalCell = document.createElement('div');
+                monthTotalCell.className = 'px-1 py-2 bg-slate-50/80 dark:bg-neutral-900/80 flex items-center justify-center';
+                monthTotalCell.innerHTML = `<div class="${monthMinutes > 0 ? 'font-bold text-teal-700 dark:text-teal-400' : 'text-slate-400 dark:text-neutral-600'} text-[16px] leading-tight flex flex-col items-center justify-center text-center">${formatDurationJP(monthMinutes)}</div>`;
+
+                row.appendChild(weekTotalCell);
+                row.appendChild(monthTotalCell);
                 bodyContainer.appendChild(row);
             });
         }
