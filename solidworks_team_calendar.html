@@ -103,9 +103,10 @@
             </button>
             <input type="file" id="fileInput" class="hidden" accept=".json" onchange="loadDatabase(event)">
             
-            <!-- Nút lưu dữ liệu vào File Server -->
-            <button id="btnSaveDB" onclick="saveDatabase()" class="bg-orange-500 hover:bg-orange-600 dark:bg-orange-700 dark:hover:bg-orange-600 text-white px-3 py-1.5 rounded font-medium text-base flex items-center gap-1.5 shadow transition-colors" title="DBに保存">
-                <i class="fas fa-database"></i> DB保存
+            <!-- Nút lưu dữ liệu vào File Server (kèm gửi thông báo mail tự động) -->
+            <button id="btnSaveDB" onclick="saveDatabase()" class="relative bg-orange-500 hover:bg-orange-600 dark:bg-orange-700 dark:hover:bg-orange-600 text-white px-3 py-1.5 rounded font-medium text-base flex items-center gap-1.5 shadow transition-colors" title="DBに保存して更新通知メールを自動送信">
+                <i class="fas fa-database"></i> <span>DB保存</span>
+                <span id="unsavedBadge" class="hidden ml-0.5 bg-white text-orange-600 font-bold text-xs px-1.5 py-0.5 rounded-full leading-none">0</span>
             </button>
 
             <!-- Nút đổi đường dẫn DB -->
@@ -118,7 +119,13 @@
                 <i class="fas fa-file-excel"></i> 時間出力
             </button>
 
-            <div class="w-px h-6 bg-blue-400 dark:bg-blue-700 mx-1"></div> <!-- Dấu gạch chia cách -->
+            <!-- Nút cài đặt thông báo Mail Outlook -->
+            <button id="btnMailConfig" onclick="openMailConfigModal()" class="bg-rose-600 hover:bg-rose-700 dark:bg-rose-700 dark:hover:bg-rose-600 text-white px-3 py-1.5 rounded font-medium text-base flex items-center gap-1.5 shadow transition-colors" title="メール自動通知の設定">
+                <i class="fas fa-envelope"></i> メール設定
+                <span id="mailStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-300 inline-block" title="未設定"></span>
+            </button>
+
+            <div class="w-px h-6 bg-blue-400 dark:bg-blue-700 mx-1"></div>
 
             <!-- Nút lưu tạm vào Browser Memory -->
             <button onclick="saveToBrowser()" class="bg-teal-500 hover:bg-teal-600 dark:bg-teal-700 dark:hover:bg-teal-600 text-white px-3 py-1.5 rounded font-medium text-base flex items-center gap-1.5 shadow transition-colors" title="ブラウザに一時保存">
@@ -129,7 +136,7 @@
                 <i class="fas fa-history"></i>
             </button>
 
-            <div class="w-px h-6 bg-blue-400 dark:bg-blue-700 mx-1"></div> <!-- Dấu gạch chia cách -->
+            <div class="w-px h-6 bg-blue-400 dark:bg-blue-700 mx-1"></div>
 
             <!-- Nút hướng dẫn sử dụng (Link tới README.html trong cùng thư mục) -->
             <a href="README.html" target="_blank" rel="noopener noreferrer" class="bg-white/20 hover:bg-white/30 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-white border border-blue-400/60 dark:border-neutral-600 w-9 h-9 rounded-full flex items-center justify-center shadow transition-colors shrink-0" title="使い方ガイド (README.html)">
@@ -147,13 +154,9 @@
         
         <!-- Hiển thị khoảng ngày + Calendar Picker ẩn -->
         <div class="relative flex items-center gap-2 font-bold text-blue-700 dark:text-blue-400 text-lg px-4 py-1.5 rounded hover:bg-blue-50 dark:hover:bg-neutral-800 cursor-pointer transition-colors group" title="日付を選択してジャンプ">
-            <!-- Nút Date Picker (Phủ toàn bộ vùng để trình duyệt tự mở lịch khi click) -->
             <input type="date" id="weekPicker" class="date-picker-overlay" onchange="jumpToDate(this.value)">
-            
             <i class="far fa-calendar-alt text-blue-500 group-hover:text-blue-600 dark:group-hover:text-blue-300 relative z-0"></i>
-            <span id="dateRangeText" class="relative z-0">
-                <!-- Nội dung ngày tháng sẽ chèn bằng JS -->
-            </span>
+            <span id="dateRangeText" class="relative z-0"></span>
             <i class="fas fa-chevron-down text-base text-slate-400 group-hover:text-blue-500 dark:group-hover:text-blue-300 ml-1 relative z-0"></i>
         </div>
 
@@ -180,14 +183,10 @@
     <div class="flex-1 overflow-auto flex bg-white dark:bg-black">
         <div class="flex-1 flex flex-col min-w-max">
             <!-- Hàng tiêu đề Ngày -->
-            <div class="calendar-grid border-b-2 border-slate-300 dark:border-neutral-800 bg-slate-50 dark:bg-black sticky top-0 z-10" id="calendarHeader">
-                <!-- Nội dung được tạo bởi JS -->
-            </div>
+            <div class="calendar-grid border-b-2 border-slate-300 dark:border-neutral-800 bg-slate-50 dark:bg-black sticky top-0 z-10" id="calendarHeader"></div>
             
             <!-- Nội dung lưới (Thành viên & Sự kiện) -->
-            <div class="flex-1" id="calendarBody">
-                <!-- Nội dung được tạo bởi JS -->
-            </div>
+            <div class="flex-1" id="calendarBody"></div>
         </div>
     </div>
 
@@ -256,6 +255,66 @@
         </div>
     </div>
 
+    <!-- Modal Cài đặt Thông báo Mail Tự động (GAS -> Outlook) -->
+    <div id="mailConfigModal" class="fixed inset-0 bg-black bg-opacity-40 dark:bg-opacity-80 hidden items-center justify-center z-[66] backdrop-blur-sm">
+        <div class="bg-white dark:bg-neutral-900 rounded-lg shadow-2xl w-[520px] max-w-[95vw] overflow-hidden border dark:border-neutral-800">
+            <div class="bg-indigo-600 dark:bg-indigo-900 border-b dark:border-neutral-800 text-white px-5 py-3 flex justify-between items-center">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                    <i class="fas fa-envelope-open-text"></i> メール自動通知設定 (Outlook連携)
+                </h3>
+                <button onclick="closeMailConfigModal()" class="text-indigo-200 hover:text-white transition-colors">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+                <!-- Bật/Tắt thông báo -->
+                <label class="flex items-center justify-between bg-indigo-50 dark:bg-neutral-800 border border-indigo-200 dark:border-neutral-700 rounded-lg p-3 cursor-pointer">
+                    <div>
+                        <div class="font-bold text-slate-800 dark:text-neutral-100 text-base">DB保存時に設定済みメールへ自動通知</div>
+                        <div class="text-sm text-slate-500 dark:text-neutral-400">DB保存ボタンを押すと登録済みアドレスへ一斉通知します</div>
+                    </div>
+                    <input type="checkbox" id="mailEnabledCheckbox" class="w-5 h-5 accent-indigo-600 cursor-pointer">
+                </label>
+
+                <!-- Tùy chọn gửi cả cho người thao tác -->
+                <label class="flex items-center justify-between bg-slate-50 dark:bg-neutral-800/60 border border-slate-200 dark:border-neutral-700 rounded-lg px-3 py-2.5 cursor-pointer">
+                    <span class="text-slate-700 dark:text-neutral-200 text-base font-medium">操作した本人のメールアドレスにも送信する</span>
+                    <input type="checkbox" id="sendToSelfCheckbox" class="w-4 h-4 accent-indigo-600 cursor-pointer" checked>
+                </label>
+
+                <!-- GAS Web App URL -->
+                <div>
+                    <label class="block text-slate-700 dark:text-neutral-300 font-semibold mb-1 text-base">
+                        GAS WebアプリURL <span class="text-sm font-normal text-slate-500">(script.google.com)</span>
+                    </label>
+                    <input type="url" id="gasWebhookUrlInput" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full border border-slate-300 dark:border-neutral-700 rounded-md p-2.5 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-neutral-800 dark:text-white font-mono">
+                </div>
+
+                <!-- Danh sách Email của 4 thành viên -->
+                <div>
+                    <label class="block text-slate-700 dark:text-neutral-300 font-semibold mb-2 text-base">
+                        メンバーのメールアドレス (Outlook)
+                    </label>
+                    <div id="memberEmailsContainer" class="space-y-2.5"></div>
+                </div>
+
+                <p class="text-sm text-slate-500 dark:text-neutral-400 bg-slate-100 dark:bg-black p-3 rounded border border-slate-200 dark:border-neutral-800 leading-relaxed">
+                    <i class="fas fa-info-circle text-indigo-500 mr-1"></i>
+                    「設定を保存」した後にメイン画面の <strong>「DB保存」</strong> を押すと、このメール設定も共有DBファイルに保存され、全メンバーのPCに自動反映されます。
+                </p>
+            </div>
+            <div class="bg-slate-50 dark:bg-black px-5 py-3 border-t border-slate-200 dark:border-neutral-800 flex justify-between items-center gap-2">
+                <button id="btnTestMail" onclick="sendTestMail()" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-slate-800 dark:text-neutral-200 rounded-md font-medium text-base flex items-center gap-1.5 transition-colors">
+                    <i class="fas fa-paper-plane text-indigo-600 dark:text-indigo-400"></i> テスト送信
+                </button>
+                <div class="flex gap-2">
+                    <button onclick="closeMailConfigModal()" class="px-4 py-2 border border-slate-300 dark:border-neutral-700 rounded-md font-medium text-slate-700 dark:text-neutral-300 hover:bg-white dark:hover:bg-neutral-800 text-base transition-colors">キャンセル</button>
+                    <button onclick="saveMailConfigFromModal()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md font-medium text-base shadow-sm transition-colors">設定を保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Cài đặt / Đổi đường dẫn DB -->
     <div id="changeDBModal" class="fixed inset-0 bg-black bg-opacity-40 dark:bg-opacity-80 hidden items-center justify-center z-[65] backdrop-blur-sm">
         <div class="bg-white dark:bg-neutral-900 rounded-lg shadow-2xl w-[500px] max-w-[95vw] overflow-hidden border dark:border-neutral-800">
@@ -317,19 +376,17 @@
                 <h3 class="font-bold text-xl mb-1">ユーザー選択</h3>
                 <p class="text-blue-100 text-base">カレンダーを利用するメンバーを選んでください</p>
             </div>
-            <div class="p-6 space-y-3" id="authUserList">
-                <!-- Danh sách user sẽ được render bằng JS -->
-            </div>
+            <div class="p-6 space-y-3" id="authUserList"></div>
         </div>
     </div>
 
     <!-- Custom Alert/Confirm Modal -->
     <div id="msgModal" class="fixed inset-0 bg-black bg-opacity-40 dark:bg-opacity-80 hidden items-center justify-center z-[60]">
-        <div class="bg-white dark:bg-neutral-900 rounded-lg shadow-2xl w-[380px] overflow-hidden transform scale-100 transition-transform border dark:border-neutral-800">
+        <div class="bg-white dark:bg-neutral-900 rounded-lg shadow-2xl w-[400px] max-w-[92vw] overflow-hidden transform scale-100 transition-transform border dark:border-neutral-800">
             <div id="msgHeader" class="text-white px-4 py-3 font-bold flex items-center gap-2 border-b dark:border-neutral-800 text-lg">
                 <i id="msgIcon" class="fas fa-info-circle"></i> <span id="msgTitle">お知らせ</span>
             </div>
-            <div class="p-5 text-base text-slate-700 dark:text-neutral-200 leading-relaxed" id="msgContent">
+            <div class="p-5 text-base text-slate-700 dark:text-neutral-200 leading-relaxed whitespace-pre-line break-words" id="msgContent">
                 メッセージ内容
             </div>
             <div class="bg-slate-50 dark:bg-black px-4 py-3 border-t border-slate-200 dark:border-neutral-800 flex justify-end gap-2" id="msgActions">
@@ -339,16 +396,35 @@
         </div>
     </div>
 
-    <!-- Toast Thông báo nhẹ -->
-    <div id="toastNotice" class="fixed bottom-5 right-5 bg-slate-800 dark:bg-neutral-800 text-white px-4 py-3 rounded-lg shadow-xl border border-slate-700 dark:border-neutral-700 hidden items-center gap-2.5 z-[80] text-base transition-opacity">
-        <i class="fas fa-check-circle text-green-400"></i>
-        <span id="toastText"></span>
+    <!-- Cụm Toast Thông báo nhỏ ở góc dưới bên phải (DB + Trạng thái gửi Mail) -->
+    <div class="fixed bottom-5 right-5 flex flex-col items-end gap-2.5 z-[80] pointer-events-none">
+        <div id="mailToastNotice" class="pointer-events-auto bg-indigo-600 dark:bg-indigo-700 text-white px-4 py-3 rounded-lg shadow-xl border border-indigo-400/40 dark:border-indigo-500/40 hidden items-center gap-2.5 text-base transition-all">
+            <i id="mailToastIcon" class="fas fa-paper-plane text-white"></i>
+            <span id="mailToastText"></span>
+        </div>
+        <div id="toastNotice" class="pointer-events-auto bg-slate-800 dark:bg-neutral-800 text-white px-4 py-3 rounded-lg shadow-xl border border-slate-700 dark:border-neutral-700 hidden items-center gap-2.5 text-base transition-opacity">
+            <i class="fas fa-check-circle text-green-400"></i>
+            <span id="toastText"></span>
+        </div>
     </div>
 
     <script>
         // --- ĐƯỜNG DẪN THƯ MỤC DB MẶC ĐỊNH CỦA CÔNG TY ---
         const DEFAULT_DB_FOLDER_PATH = 'Z:\\10.技術CAD\\00_共通\\11_3DCAD\\Solidworks Team Calendar DB';
         const DEFAULT_DB_FILENAME = 'SOLIDWORKS_GROUP_DB.JSON';
+
+        // --- CẤU HÌNH GỬI MAIL MẶC ĐỊNH ---
+        const DEFAULT_MAIL_CONFIG = {
+            enabled: true,
+            sendToSelf: true,
+            gasUrl: 'https://script.google.com/macros/s/AKfycbxXmawwLgzSX1nwWKdaOb01nTn8X47HY8VxEkAc6C92M62QB5QT_nMloIzzrHQAVtnI/exec',
+            emails: {
+                u1: '', // Email Outlook của 小峠
+                u2: '', // Email Outlook của 佐藤
+                u3: '', // Email Outlook của ヤイン
+                u4: ''  // Email Outlook của 栃木
+            }
+        };
 
         // --- CẤU TRÚC DỮ LIỆU ---
         let defaultState = {
@@ -358,7 +434,8 @@
                 { id: 'u3', name: 'ヤイン' },
                 { id: 'u4', name: '栃木' }
             ],
-            events: []
+            events: [],
+            mailConfig: JSON.parse(JSON.stringify(DEFAULT_MAIL_CONFIG))
         };
         
         let state = JSON.parse(JSON.stringify(defaultState));
@@ -368,6 +445,435 @@
         let currentView = 'week'; // Biến lưu trạng thái xem hiện tại (week/day)
         let currentUserId = null; // ID của người dùng đang đăng nhập trên trình duyệt
         let hasAutoLoadedStartup = false;
+        let pendingChanges = []; // Nhật ký các thao tác lịch chờ gửi mail khi bấm DB保存
+
+        // --- KHỞI TẠO ỨNG DỤNG ---
+        async function init() {
+            const pathInput = document.getElementById('defaultDbPathInput');
+            if (pathInput) pathInput.value = DEFAULT_DB_FOLDER_PATH;
+
+            // Khôi phục dữ liệu lưu tạm từ trình duyệt nếu có
+            const localData = localStorage.getItem('sw_calendar_temp_db');
+            if (localData) {
+                try {
+                    const parsed = JSON.parse(localData);
+                    if (parsed && Array.isArray(parsed.members) && Array.isArray(parsed.events)) {
+                        state = parsed;
+                    }
+                } catch (e) {}
+            }
+
+            syncMailConfigIntoState();
+            setupColorPicker();
+            generateTimeOptions();
+            updateUnsavedBadge();
+
+            // Khôi phục liên kết file DB đã nhớ trong IndexedDB
+            dbFileHandle = await getFileHandleFromIDB();
+            updateDBStatusUI();
+
+            checkUserAuth();
+
+            // Tự động làm mới trạng thái màu sự kiện mỗi phút
+            setInterval(renderCalendar, 60000);
+        }
+
+        async function autoLoadDBOnStartup(fromUserGesture = false) {
+            if (!dbFileHandle || hasAutoLoadedStartup) return;
+            try {
+                const perm = await dbFileHandle.queryPermission({ mode: 'read' });
+                if (perm === 'granted') {
+                    hasAutoLoadedStartup = true;
+                    await readFromFileHandle(dbFileHandle, true);
+                } else if (fromUserGesture) {
+                    const req = await dbFileHandle.requestPermission({ mode: 'read' });
+                    if (req === 'granted') {
+                        hasAutoLoadedStartup = true;
+                        await readFromFileHandle(dbFileHandle, true);
+                    }
+                } else {
+                    // Yêu cầu 1 cú click xác nhận của người dùng để trình duyệt cấp quyền đọc file ổ Z
+                    showDialog(
+                        'DB自動読込',
+                        `前回の共有DBファイル「${dbFileHandle.name}」から最新の予定を読み込みますか？`,
+                        true,
+                        async (confirmed) => {
+                            if (confirmed) {
+                                try {
+                                    const req = await dbFileHandle.requestPermission({ mode: 'read' });
+                                    if (req === 'granted') {
+                                        hasAutoLoadedStartup = true;
+                                        await readFromFileHandle(dbFileHandle, true);
+                                    }
+                                } catch (err) {
+                                    console.warn('Auto read permission denied:', err);
+                                }
+                            }
+                        }
+                    );
+                }
+            } catch (err) {
+                console.warn('Auto-load DB skipped:', err);
+            }
+        }
+
+        // --- QUẢN LÝ CẤU HÌNH & GỬI THÔNG BÁO MAIL TỰ ĐỘNG ---
+        function getEffectiveMailConfig() {
+            let localCfg = null;
+            try {
+                const raw = localStorage.getItem('sw_mail_config');
+                if (raw) localCfg = JSON.parse(raw);
+            } catch (e) {}
+
+            const dbCfg = state.mailConfig || {};
+            return {
+                enabled: dbCfg.enabled !== undefined
+                    ? dbCfg.enabled
+                    : (localCfg && localCfg.enabled !== undefined ? localCfg.enabled : DEFAULT_MAIL_CONFIG.enabled),
+                sendToSelf: dbCfg.sendToSelf !== undefined
+                    ? dbCfg.sendToSelf
+                    : (localCfg && localCfg.sendToSelf !== undefined ? localCfg.sendToSelf : DEFAULT_MAIL_CONFIG.sendToSelf),
+                gasUrl: (dbCfg.gasUrl || (localCfg && localCfg.gasUrl) || DEFAULT_MAIL_CONFIG.gasUrl || '').trim(),
+                emails: {
+                    u1: ((dbCfg.emails && dbCfg.emails.u1) || (localCfg && localCfg.emails && localCfg.emails.u1) || DEFAULT_MAIL_CONFIG.emails.u1 || '').trim(),
+                    u2: ((dbCfg.emails && dbCfg.emails.u2) || (localCfg && localCfg.emails && localCfg.emails.u2) || DEFAULT_MAIL_CONFIG.emails.u2 || '').trim(),
+                    u3: ((dbCfg.emails && dbCfg.emails.u3) || (localCfg && localCfg.emails && localCfg.emails.u3) || DEFAULT_MAIL_CONFIG.emails.u3 || '').trim(),
+                    u4: ((dbCfg.emails && dbCfg.emails.u4) || (localCfg && localCfg.emails && localCfg.emails.u4) || DEFAULT_MAIL_CONFIG.emails.u4 || '').trim()
+                }
+            };
+        }
+
+        function syncMailConfigIntoState() {
+            state.mailConfig = getEffectiveMailConfig();
+            updateMailStatusIndicator();
+        }
+
+        function updateMailStatusIndicator() {
+            const dot = document.getElementById('mailStatusDot');
+            if (!dot) return;
+            const cfg = getEffectiveMailConfig();
+            const hasAnyEmail = Object.values(cfg.emails).some(em => em && em.includes('@'));
+            if (cfg.enabled && cfg.gasUrl && hasAnyEmail) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-green-400 inline-block shadow-[0_0_6px_rgba(74,222,128,0.9)]';
+                dot.title = 'メール自動通知：有効';
+            } else if (!cfg.enabled) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400 inline-block';
+                dot.title = 'メール自動通知：OFF';
+            } else {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-300 inline-block';
+                dot.title = 'メール自動通知：URLまたはメールアドレス未設定';
+            }
+        }
+
+        function updateUnsavedBadge() {
+            const badge = document.getElementById('unsavedBadge');
+            if (!badge) return;
+            if (pendingChanges.length > 0) {
+                badge.innerText = pendingChanges.length;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function recordScheduleChange(actionLabel, dateInfo, timeInfo, descInfo) {
+            pendingChanges.push({
+                action: actionLabel,
+                date: dateInfo,
+                time: timeInfo,
+                desc: descInfo || '(説明なし)'
+            });
+            updateUnsavedBadge();
+        }
+
+        function clearPendingChanges() {
+            pendingChanges = [];
+            updateUnsavedBadge();
+        }
+
+        function openMailConfigModal() {
+            const cfg = getEffectiveMailConfig();
+            document.getElementById('mailEnabledCheckbox').checked = !!cfg.enabled;
+            document.getElementById('sendToSelfCheckbox').checked = cfg.sendToSelf !== false;
+            document.getElementById('gasWebhookUrlInput').value = cfg.gasUrl || '';
+
+            const container = document.getElementById('memberEmailsContainer');
+            container.innerHTML = '';
+            state.members.forEach(m => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-3';
+                row.innerHTML = `
+                    <span class="w-20 font-bold text-slate-700 dark:text-neutral-200 text-base shrink-0">${m.name}</span>
+                    <input type="email" id="mailInput_${m.id}" value="${cfg.emails[m.id] || ''}" placeholder="example@company.co.jp" class="flex-1 border border-slate-300 dark:border-neutral-700 rounded-md px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-neutral-800 dark:text-white">
+                `;
+                container.appendChild(row);
+            });
+
+            const modal = document.getElementById('mailConfigModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeMailConfigModal() {
+            const modal = document.getElementById('mailConfigModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function readMailConfigForm() {
+            const emails = {};
+            state.members.forEach(m => {
+                const el = document.getElementById(`mailInput_${m.id}`);
+                emails[m.id] = el ? el.value.trim() : '';
+            });
+            return {
+                enabled: document.getElementById('mailEnabledCheckbox').checked,
+                sendToSelf: document.getElementById('sendToSelfCheckbox').checked,
+                gasUrl: document.getElementById('gasWebhookUrlInput').value.trim(),
+                emails
+            };
+        }
+
+        function saveMailConfigFromModal() {
+            const newCfg = readMailConfigForm();
+            state.mailConfig = newCfg;
+            localStorage.setItem('sw_mail_config', JSON.stringify(newCfg));
+            updateMailStatusIndicator();
+            closeMailConfigModal();
+            showToast('メール設定を保存しました（「DB保存」で全員に共有されます）');
+        }
+
+        async function postToGasMailer(gasUrl, toEmailsStr, subject, body) {
+            const payload = JSON.stringify({
+                to: toEmailsStr,
+                subject: subject,
+                body: body
+            });
+
+            try {
+                const response = await fetch(gasUrl, {
+                    method: 'POST',
+                    redirect: 'follow',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: payload
+                });
+                const text = (await response.text()).trim();
+                if (text === 'OK') {
+                    return { ok: true, detail: 'OK' };
+                }
+                const cleanText = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+                return {
+                    ok: false,
+                    detail: cleanText ? cleanText.slice(0, 260) : `HTTP Status ${response.status}`
+                };
+            } catch (corsOrNetErr) {
+                await fetch(gasUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: payload
+                });
+                return { ok: true, opaque: true, detail: 'SENT_NO_CORS' };
+            }
+        }
+
+        async function sendTestMail() {
+            const formCfg = readMailConfigForm();
+            if (!formCfg.gasUrl) {
+                showDialog('設定不足', 'GAS WebアプリURLを入力してください。', false);
+                return;
+            }
+            const validEmails = Array.from(new Set(
+                Object.values(formCfg.emails).filter(em => em && em.includes('@'))
+            ));
+            if (validEmails.length === 0) {
+                showDialog('設定不足', 'テスト送信先のメールアドレスを1つ以上入力してください。', false);
+                return;
+            }
+
+            // Tự động lưu cấu hình vừa nhập
+            state.mailConfig = formCfg;
+            localStorage.setItem('sw_mail_config', JSON.stringify(formCfg));
+            updateMailStatusIndicator();
+
+            const targetStr = validEmails.join(',');
+            const btn = document.getElementById('btnTestMail');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 送信中...';
+
+            try {
+                const actorName = state.members.find(m => m.id === currentUserId)?.name || '管理者';
+                const nowStr = new Date().toLocaleString('ja-JP');
+                const subject = '【テスト通知】SOLIDWORKS チームカレンダー メール連携確認';
+                const body = [
+                    'お疲れ様です。',
+                    '',
+                    'SOLIDWORKS チームカレンダーからの自動メール通知テストです。',
+                    `実行者: ${actorName}`,
+                    `送信日時: ${nowStr}`,
+                    '',
+                    'このメールがOutlookに届いていれば、設定は正常に完了しています。'
+                ].join('\n');
+
+                const result = await postToGasMailer(formCfg.gasUrl, targetStr, subject, body);
+                if (result.ok) {
+                    showMailToast(`テスト通知メールを送信しました（${validEmails.length}件）`, 'success');
+                    showDialog(
+                        'テスト送信成功',
+                        `設定済みのメールアドレス（${targetStr}）宛にテストメールを送信し、メール設定を自動保存しました。`,
+                        false
+                    );
+                } else {
+                    showMailToast('テストメールの送信に失敗しました', 'error');
+                    showDialog(
+                        'GAS側エラー',
+                        `Google Apps Scriptからエラーが返されました：\n\n${result.detail}`,
+                        false
+                    );
+                }
+            } catch (err) {
+                console.error('Test mail error:', err);
+                showMailToast('メール送信サーバーへの接続に失敗しました', 'error');
+                showDialog('送信エラー', 'GAS URLへの接続に失敗しました。ネットワーク接続またはURLをご確認ください。', false);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+
+        async function notifyOtherMembersOnSave() {
+            const cfg = getEffectiveMailConfig();
+            const changesToSend = [...pendingChanges];
+            clearPendingChanges();
+
+            if (!cfg.enabled) return false;
+
+            if (!cfg.gasUrl) {
+                showMailToast('メール未送信：GAS URLが設定されていません', 'warn');
+                return false;
+            }
+
+            const targetMembers = cfg.sendToSelf !== false
+                ? state.members
+                : state.members.filter(m => m.id !== currentUserId);
+
+            let recipientEmails = Array.from(new Set(
+                targetMembers
+                    .map(m => cfg.emails[m.id])
+                    .filter(em => em && em.includes('@'))
+            ));
+
+            if (recipientEmails.length === 0) {
+                recipientEmails = Array.from(new Set(
+                    Object.values(cfg.emails).filter(em => em && em.includes('@'))
+                ));
+            }
+
+            if (recipientEmails.length === 0) {
+                showMailToast('メール未送信：「メール設定」でアドレスを登録してください', 'warn');
+                return false;
+            }
+
+            showMailToast('通知メールを送信中...', 'sending');
+
+            const actorName = state.members.find(m => m.id === currentUserId)?.name || 'メンバー';
+            const nowStr = new Date().toLocaleString('ja-JP');
+
+            // Xác định khoảng thời gian của tuần đang hiển thị (Thứ 2 ～ Chủ Nhật)
+            const startOfWeek = getStartOfWeek(currentDate);
+            const endOfWeek = new Date(startOfWeek);
+            endOfWeek.setDate(endOfWeek.getDate() + 6);
+            const weekStartStr = formatDate(startOfWeek);
+            const weekEndStr = formatDate(endOfWeek);
+            const weekRangeJP = formatWeekRangeJP(startOfWeek, endOfWeek);
+
+            const dayNamesJP = ['日', '月', '火', '水', '木', '金', '土'];
+            const formatShortDateWithDay = (dateStr) => {
+                const [y, m, d] = dateStr.split('-').map(Number);
+                const dt = new Date(y, m - 1, d);
+                const mm = String(m).padStart(2, '0');
+                const dd = String(d).padStart(2, '0');
+                return `${mm}/${dd}(${dayNamesJP[dt.getDay()]})`;
+            };
+
+            const subject = `【SOLIDWORKS利用予定】スケジュール更新のお知らせ（${weekRangeJP}）`;
+
+            // Phần tóm tắt thao tác vừa thực hiện (nếu có)
+            let changeSection = [];
+            if (changesToSend.length > 0) {
+                changeSection = [
+                    '■ 今回の更新内容',
+                    ...changesToSend.map(ch => `　・[${ch.action}] ${ch.date}（${ch.time}）｜ ${ch.desc}`),
+                    ''
+                ];
+            }
+
+            // Liệt kê toàn bộ lịch trình trong tuần của tất cả thành viên
+            const weeklyScheduleLines = [
+                '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+                `■ 週間スケジュール一覧（${weekRangeJP}）`,
+                '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+                ''
+            ];
+
+            state.members.forEach((member, idx) => {
+                weeklyScheduleLines.push(`【${member.name}】`);
+
+                const memberWeekEvents = state.events
+                    .filter(ev => ev.memberId === member.id && ev.date >= weekStartStr && ev.date <= weekEndStr)
+                    .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
+
+                if (memberWeekEvents.length === 0) {
+                    weeklyScheduleLines.push('　・スケジュール未登録');
+                } else {
+                    memberWeekEvents.forEach(ev => {
+                        const dateLabel = formatShortDateWithDay(ev.date);
+                        const descText = (ev.description && ev.description.trim())
+                            ? ev.description.trim()
+                            : '（作業内容の記載なし）';
+                        weeklyScheduleLines.push(`　・${dateLabel} ${ev.startTime}～${ev.endTime} ｜ ${descText}`);
+                    });
+                }
+
+                if (idx < state.members.length - 1) {
+                    weeklyScheduleLines.push('');
+                }
+            });
+
+            weeklyScheduleLines.push('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+
+            const body = [
+                '関係者各位',
+                '',
+                'お疲れ様です。',
+                'SOLIDWORKS チームカレンダーのデータベースが更新・保存されましたので通知いたします。',
+                '',
+                `・更新者　：${actorName}`,
+                `・更新日時：${nowStr}`,
+                '',
+                ...changeSection,
+                ...weeklyScheduleLines,
+                '',
+                '※最新データの反映には、カレンダー画面右上の「DB読込」をクリックしてください。',
+                '※本メールは SOLIDWORKS チームカレンダーより自動送信されています。'
+            ].join('\n');
+
+            try {
+                const res = await postToGasMailer(cfg.gasUrl, recipientEmails.join(','), subject, body);
+                if (res && res.ok) {
+                    showMailToast(`通知メールを送信しました（送信先: ${recipientEmails.length}件）`, 'success');
+                    return true;
+                } else {
+                    showMailToast('通知メールの送信に失敗しました', 'error');
+                    return false;
+                }
+            } catch (err) {
+                console.warn('自動メール通知の送信に失敗しました:', err);
+                showMailToast('通知メールの送信中にエラーが発生しました', 'error');
+                return false;
+            }
+        }
 
         // --- COPY ĐƯỜNG DẪN MẶC ĐỊNH VÀO CLIPBOARD ---
         function copyDefaultDBPath(showFeedback = false) {
@@ -487,76 +993,35 @@
             }, 3500);
         }
 
-        // Khởi tạo
-        async function init() {
-            // Hiển thị đường dẫn mặc định vào ô input trong modal cài đặt DB
-            const pathInput = document.getElementById('defaultDbPathInput');
-            if (pathInput) pathInput.value = DEFAULT_DB_FOLDER_PATH;
+        let mailToastTimer = null;
+        function showMailToast(message, type = 'success') {
+            const toast = document.getElementById('mailToastNotice');
+            const icon = document.getElementById('mailToastIcon');
+            const text = document.getElementById('mailToastText');
+            if (!toast || !icon || !text) return;
 
-            // Tự động tải dữ liệu lưu tạm từ trình duyệt (nếu có) làm nền trước
-            const localData = localStorage.getItem('sw_calendar_temp_db');
-            if (localData) {
-                try {
-                    state = JSON.parse(localData);
-                } catch(e) {}
+            text.innerText = message;
+
+            if (type === 'sending') {
+                toast.className = 'pointer-events-auto bg-indigo-600 dark:bg-indigo-700 text-white px-4 py-3 rounded-lg shadow-xl border border-indigo-400/40 flex items-center gap-2.5 text-base transition-all';
+                icon.className = 'fas fa-spinner fa-spin text-white';
+            } else if (type === 'warn') {
+                toast.className = 'pointer-events-auto bg-amber-600 dark:bg-amber-700 text-white px-4 py-3 rounded-lg shadow-xl border border-amber-400/40 flex items-center gap-2.5 text-base transition-all';
+                icon.className = 'fas fa-exclamation-circle text-white';
+            } else if (type === 'error') {
+                toast.className = 'pointer-events-auto bg-red-600 dark:bg-red-700 text-white px-4 py-3 rounded-lg shadow-xl border border-red-400/40 flex items-center gap-2.5 text-base transition-all';
+                icon.className = 'fas fa-times-circle text-white';
+            } else {
+                toast.className = 'pointer-events-auto bg-emerald-600 dark:bg-emerald-700 text-white px-4 py-3 rounded-lg shadow-xl border border-emerald-400/40 flex items-center gap-2.5 text-base transition-all';
+                icon.className = 'fas fa-paper-plane text-white';
             }
 
-            // Khôi phục FileHandle mặc định từ IndexedDB
-            dbFileHandle = await getFileHandleFromIDB();
-            updateDBStatusUI();
-
-            setupColorPicker();
-            generateTimeOptions();
-            checkUserAuth();
-            
-            // Cập nhật lại lịch mỗi 1 phút để thay đổi màu trạng thái block theo thời gian thực
-            setInterval(renderCalendar, 60000);
-        }
-
-        // --- TỰ ĐỘNG ĐỌC DB KHI KHỞI ĐỘNG ---
-        async function autoLoadDBOnStartup(fromUserClick = false) {
-            if (hasAutoLoadedStartup || !dbFileHandle) return;
-            hasAutoLoadedStartup = true;
-
-            try {
-                const perm = await dbFileHandle.queryPermission({ mode: 'read' });
-                if (perm === 'granted') {
-                    await readFromFileHandle(dbFileHandle, true);
-                    return;
-                }
-
-                if (fromUserClick) {
-                    const reqPerm = await dbFileHandle.requestPermission({ mode: 'read' });
-                    if (reqPerm === 'granted') {
-                        await readFromFileHandle(dbFileHandle, true);
-                        return;
-                    }
-                }
-
-                showDialog(
-                    'DB自動読込',
-                    `前回のDBファイル「${dbFileHandle.name}」が見つかりました。最新データを読み込みますか？`,
-                    true,
-                    async (confirmed) => {
-                        if (confirmed) {
-                            await handleReadDB();
-                        }
-                    }
-                );
-            } catch (err) {
-                console.warn('Auto load DB skipped or blocked:', err);
-                if (err.name === 'SecurityError' || err.name === 'NotAllowedError') {
-                    showDialog(
-                        'DB自動読込',
-                        `前回のDBファイル「${dbFileHandle.name}」から最新データを読み込みますか？`,
-                        true,
-                        async (confirmed) => {
-                            if (confirmed) {
-                                await handleReadDB();
-                            }
-                        }
-                    );
-                }
+            if (mailToastTimer) clearTimeout(mailToastTimer);
+            if (type !== 'sending') {
+                mailToastTimer = setTimeout(() => {
+                    toast.classList.add('hidden');
+                    toast.classList.remove('flex');
+                }, 4500);
             }
         }
 
@@ -666,6 +1131,11 @@
             const endHour = document.getElementById('endHour');
             const startMinute = document.getElementById('startMinute');
             const endMinute = document.getElementById('endMinute');
+
+            startHour.innerHTML = '';
+            endHour.innerHTML = '';
+            startMinute.innerHTML = '';
+            endMinute.innerHTML = '';
 
             for (let i = 0; i < 24; i++) {
                 const hour = String(i).padStart(2, '0');
@@ -821,7 +1291,6 @@
             const members = state.members;
             const validEvents = state.events.filter(e => e && e.date && e.startTime && e.endTime);
 
-            // Lấy danh sách ngày có dữ liệu (nếu trống thì tạo mẫu 7 ngày của tuần hiện tại)
             let sortedDates = Array.from(new Set(validEvents.map(e => e.date))).sort();
             if (sortedDates.length === 0) {
                 const startW = getStartOfWeek(currentDate);
@@ -869,7 +1338,7 @@
 
             const M = members.length;
 
-            // 1. Bảng theo ngày (Đã xóa cột 日合計(時間))
+            // 1. Bảng theo ngày
             const dailyHeaders = ['日付', '曜日', '年', '年月', '週期間', ...members.map(m => `${m.name}(時間)`)];
             dailyHeaders.forEach((h, cIdx) => setCell(0, cIdx, { t: 's', v: h }));
 
@@ -886,7 +1355,6 @@
                 });
             });
 
-            // Dòng tổng cộng cuối bảng ngày cho từng thành viên
             const lastDataExcelRow = dailyMeta.length + 1;
             const totalDailyRowIdx = dailyMeta.length + 1;
             setCell(totalDailyRowIdx, 0, { t: 's', v: '総合計' });
@@ -904,7 +1372,7 @@
                 });
             });
 
-            // 2. Các bảng tự động tính tổng theo Tuần / Tháng / Năm bằng công thức SUMIFS (cách 1 cột trống)
+            // 2. Các bảng tự động tính tổng theo Tuần / Tháng / Năm bằng công thức SUMIFS
             const sCol = 5 + M + 1;
             const keyColLetter = XLSX.utils.encode_col(sCol);
             const sumFirstColLetter = XLSX.utils.encode_col(sCol + 1);
@@ -995,22 +1463,21 @@
             const maxColIdx = sCol + M + 1;
             ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: maxRowIdx, c: maxColIdx } });
 
-            // Thiết lập độ rộng cột cho Sheet 1
             const colsWidth = [
-                { wch: 13 }, // 日付
-                { wch: 6 },  // 曜日
-                { wch: 9 },  // 年
-                { wch: 12 }, // 年月
-                { wch: 18 }, // 週期間 (VD: 2026-11-16〜22)
+                { wch: 13 },
+                { wch: 6 },
+                { wch: 9 },
+                { wch: 12 },
+                { wch: 18 },
                 ...members.map(() => ({ wch: 13 })),
-                { wch: 4 },  // Cột trống ngăn cách
-                { wch: 20 }, // Kỳ tổng hợp (Tuần/Tháng/Năm)
+                { wch: 4 },
+                { wch: 20 },
                 ...members.map(() => ({ wch: 13 })),
-                { wch: 14 }  // Tổng kỳ
+                { wch: 14 }
             ];
             ws['!cols'] = colsWidth;
 
-            // 3. Sheet 2: Chi tiết từng lịch đăng ký (作業明細一覧)
+            // 3. Sheet 2: Chi tiết từng lịch đăng ký
             const sortedEvents = [...validEvents].sort((a, b) => {
                 if (a.date !== b.date) return a.date.localeCompare(b.date);
                 return a.startTime.localeCompare(b.startTime);
@@ -1252,7 +1719,6 @@
                 
                 row.appendChild(timelineCell);
 
-                // Cột tổng giờ Tuần & Tháng (chữ >= 16px)
                 const { weekMinutes, monthMinutes } = getMemberUsageTotals(member.id, currentDate);
 
                 const weekTotalCell = document.createElement('div');
@@ -1275,9 +1741,7 @@
             const endOfWeek = new Date(startOfWeek);
             endOfWeek.setDate(endOfWeek.getDate() + 6);
 
-            // Hiển thị Calendar Picker dạng 2026年11月16日～22日
             document.getElementById('dateRangeText').textContent = formatWeekRangeJP(startOfWeek, endOfWeek);
-            
             document.getElementById('weekPicker').value = formatDate(startOfWeek);
 
             const headerContainer = document.getElementById('calendarHeader');
@@ -1322,7 +1786,6 @@
                 `;
             }
 
-            // Tiêu đề 2 cột tổng giờ Tuần & Tháng kèm ghi chú tuần/tháng (chữ >= 16px)
             const weekShortLabel = formatWeekShortNote(startOfWeek, endOfWeek);
             const monthLabel = `${currentDate.getMonth() + 1}月`;
             headerContainer.innerHTML += `
@@ -1471,7 +1934,6 @@
                     row.appendChild(cell);
                 });
 
-                // 2 cột tổng giờ Tuần & Tháng của từng thành viên (chữ >= 16px)
                 const { weekMinutes, monthMinutes } = getMemberUsageTotals(member.id, currentDate);
 
                 const weekTotalCell = document.createElement('div');
@@ -1507,8 +1969,10 @@
                 return;
             }
 
+            const oldDate = evt.date;
             evt.memberId = newMemberId;
             evt.date = newDateStr;
+            recordScheduleChange('日程移動', `${oldDate} → ${newDateStr}`, `${evt.startTime} - ${evt.endTime}`, evt.description);
             renderCalendar();
         }
 
@@ -1640,10 +2104,12 @@
                 const index = state.events.findIndex(e => e.id === id);
                 if(index > -1) {
                     state.events[index] = { id, memberId, date, startTime, endTime, description, color };
+                    recordScheduleChange('予定変更', date, `${startTime} - ${endTime}`, description);
                 }
             } else {
                 const newId = 'evt_' + Date.now();
                 state.events.push({ id: newId, memberId, date, startTime, endTime, description, color });
+                recordScheduleChange('新規登録', date, `${startTime} - ${endTime}`, description);
             }
 
             closeModal();
@@ -1660,8 +2126,12 @@
             }
 
             if(id) {
+                const targetEvt = state.events.find(e => e.id === id);
                 showDialog('削除の確認', 'この予定を削除してもよろしいですか？', true, (confirmed) => {
                     if(confirmed) {
+                        if (targetEvt) {
+                            recordScheduleChange('予定削除', targetEvt.date, `${targetEvt.startTime} - ${targetEvt.endTime}`, targetEvt.description);
+                        }
                         state.events = state.events.filter(e => e.id !== id);
                         closeModal();
                         renderCalendar();
@@ -1697,7 +2167,6 @@
 
         async function selectNewOpenDB() {
             closeChangeDBModal();
-            // Tự động copy sẵn đường dẫn ổ Z để người dùng chỉ cần Ctrl+V -> Enter
             copyDefaultDBPath(false);
             showToast('規定パスをコピーしました (Ctrl+V → Enter で移動)');
             try {
@@ -1709,6 +2178,7 @@
                         }],
                     });
                     dbFileHandle = fileHandle;
+                    hasAutoLoadedStartup = true;
                     await saveFileHandleToIDB(dbFileHandle);
                     updateDBStatusUI();
                     await readFromFileHandle(dbFileHandle, false);
@@ -1727,9 +2197,9 @@
 
         async function selectNewSaveDB() {
             closeChangeDBModal();
-            // Tự động copy sẵn đường dẫn ổ Z để người dùng chỉ cần Ctrl+V -> Enter
             copyDefaultDBPath(false);
             showToast('規定パスをコピーしました (Ctrl+V → Enter で移動)');
+            syncMailConfigIntoState();
             const dataStr = JSON.stringify(state, null, 2);
             try {
                 if (window.showSaveFilePicker) {
@@ -1741,19 +2211,24 @@
                         }],
                     });
                     dbFileHandle = newHandle;
+                    hasAutoLoadedStartup = true;
                     await saveFileHandleToIDB(dbFileHandle);
                     updateDBStatusUI();
 
                     const writable = await dbFileHandle.createWritable();
                     await writable.write(dataStr);
                     await writable.close();
-                    showDialog('成功', `保存先「${dbFileHandle.name}」に保存し、デフォルトDBに設定しました。`, false);
+
+                    showToast(`DB「${dbFileHandle.name}」に保存しました`);
+                    await notifyOtherMembersOnSave();
                 } else {
                     fallbackDownload(dataStr);
+                    await notifyOtherMembersOnSave();
                 }
             } catch (err) {
                 if (err.name === 'SecurityError' || (err.message && err.message.includes('cross origin'))) {
                     fallbackDownload(dataStr);
+                    await notifyOtherMembersOnSave();
                 } else if (err.name !== 'AbortError') {
                     console.error(err);
                     showDialog('エラー', '新しい保存先の設定に失敗しました。', false);
@@ -1776,13 +2251,13 @@
 
         // --- XỬ LÝ LƯU & ĐỌC DATABASE (FILE TẠI LOCAL/SERVER SHARE) ---
         async function saveDatabase() {
+            syncMailConfigIntoState();
             const dataStr = JSON.stringify(state, null, 2);
 
             try {
                 if (window.showSaveFilePicker) {
                     try {
                         if (!dbFileHandle) {
-                            // Chưa có liên kết DB -> tự động copy đường dẫn ổ Z và mở hộp thoại chọn lưu
                             copyDefaultDBPath(false);
                             showToast('規定パスをコピーしました (Ctrl+V → Enter で移動)');
                             dbFileHandle = await window.showSaveFilePicker({
@@ -1792,6 +2267,7 @@
                                     accept: {'application/json': ['.json']},
                                 }],
                             });
+                            hasAutoLoadedStartup = true;
                             await saveFileHandleToIDB(dbFileHandle);
                             updateDBStatusUI();
                         } else {
@@ -1805,16 +2281,20 @@
                         const writable = await dbFileHandle.createWritable();
                         await writable.write(dataStr);
                         await writable.close();
+
                         showToast(`DB「${dbFileHandle.name}」に保存しました`);
+                        await notifyOtherMembersOnSave();
                     } catch (fsErr) {
                         if (fsErr.name === 'SecurityError' || (fsErr.message && fsErr.message.includes('cross origin'))) {
                             fallbackDownload(dataStr);
+                            await notifyOtherMembersOnSave();
                         } else if (fsErr.name !== 'AbortError') {
                             throw fsErr;
                         }
                     }
                 } else {
                     fallbackDownload(dataStr);
+                    await notifyOtherMembersOnSave();
                 }
             } catch (err) {
                 console.error('Lỗi khi lưu file:', err);
@@ -1824,6 +2304,7 @@
 
         // Lưu tạm vào bộ nhớ của trình duyệt (Local Storage)
         function saveToBrowser() {
+            syncMailConfigIntoState();
             localStorage.setItem('sw_calendar_temp_db', JSON.stringify(state));
             showToast('ブラウザのメモリに一時保存しました');
         }
@@ -1834,6 +2315,8 @@
             if (data) {
                 try {
                     state = JSON.parse(data);
+                    syncMailConfigIntoState();
+                    clearPendingChanges();
                     renderCalendar();
                     showToast('一時保存したデータを復元しました');
                 } catch (e) {
@@ -1851,6 +2334,11 @@
             const loadedData = JSON.parse(text);
             if(loadedData && Array.isArray(loadedData.members) && Array.isArray(loadedData.events)) {
                 state = loadedData;
+                syncMailConfigIntoState();
+                if (state.mailConfig && state.mailConfig.gasUrl) {
+                    localStorage.setItem('sw_mail_config', JSON.stringify(state.mailConfig));
+                }
+                clearPendingChanges();
                 renderCalendar();
                 if (isSilent) {
                     showToast(`DB「${fileHandle.name}」を自動読込しました`);
@@ -1867,7 +2355,6 @@
                 if (window.showOpenFilePicker) {
                     try {
                         if (!dbFileHandle) {
-                            // Chưa có liên kết DB -> tự động copy đường dẫn ổ Z và mở hộp thoại chọn file
                             copyDefaultDBPath(false);
                             showToast('規定パスをコピーしました (Ctrl+V → Enter で移動)');
                             const [fileHandle] = await window.showOpenFilePicker({
@@ -1877,6 +2364,7 @@
                                 }],
                             });
                             dbFileHandle = fileHandle;
+                            hasAutoLoadedStartup = true;
                             await saveFileHandleToIDB(dbFileHandle);
                             updateDBStatusUI();
                         } else {
@@ -1887,6 +2375,7 @@
                             }
                         }
                         
+                        hasAutoLoadedStartup = true;
                         await readFromFileHandle(dbFileHandle, false);
                     } catch (fsErr) {
                         if (fsErr.name === 'SecurityError' || (fsErr.message && fsErr.message.includes('cross origin'))) {
@@ -1914,6 +2403,11 @@
                     const loadedData = JSON.parse(e.target.result);
                     if(loadedData && Array.isArray(loadedData.members) && Array.isArray(loadedData.events)) {
                         state = loadedData;
+                        syncMailConfigIntoState();
+                        if (state.mailConfig && state.mailConfig.gasUrl) {
+                            localStorage.setItem('sw_mail_config', JSON.stringify(state.mailConfig));
+                        }
+                        clearPendingChanges();
                         renderCalendar();
                         document.getElementById('fileInput').value = '';
                         showToast('カレンダーデータの読み込みに成功しました');
