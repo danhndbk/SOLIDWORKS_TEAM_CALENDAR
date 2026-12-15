@@ -1,5 +1,5 @@
 # 📘 SOLIDWORKS TEAM CALENDAR – クイックガイド
-
+https://danhndbk.github.io/SOLIDWORKS_TEAM_CALENDAR/solidworks_team_calendar.html
 3D CADチーム（**小峠・佐藤・ヤイン・栃木**）向けのSolidWorks利用スケジュール管理アプリです。時間帯の重複を自動で防止し、社内サーバー上の共有DBファイルでデータを同期します。
 
 ---
